@@ -6,7 +6,7 @@ Streaming layer-processing engine for a simulated 3D printer. Parses and validat
 
 The engine (the `fakeprinter` package) is a simulated 3D-printer pipeline in pure Python. It streams a per-layer slice dataset (CSV), validates every layer, downloads each layer's preview image, and writes a crash-safe print record to disk, then prints a summary of total layer height, timing and every defect it found.
 
-It was built for an embedded-software design challenge with two hard constraints: it must scale to **2,000,000 slices per print**, and it must be able to run on a **Raspberry Pi CM4**. Both are measured, not just claimed: a 2,000,000-layer print peaks at **24 MB of RAM**, the same as a 10,000-layer one.
+It was built for an embedded-software design challenge with two hard constraints: it must scale to **2,000,000 slices per print**, and it must be able to run on a **Raspberry Pi CM4**. Both are measured, not just claimed: a 2,000,000-layer print peaks at **24 MB of RAM**, the same as a 10,000-layer one, and it has been run on real hardware, a **Raspberry Pi 3B+**, where a 2,000,000-layer run peaked at **23.3 MB**.
 
 **Highlights**
 
@@ -16,7 +16,8 @@ It was built for an embedded-software design challenge with two hard constraints
 - Crash-safe output: atomic file writes and an append-only JSONL manifest.
 - Supervised and automatic modes, with defects classified as declared, semantic or runtime.
 - Found and fixed a memory leak in CPython's `pathlib` interning that only appears at scale.
-- 42 offline unit and end-to-end tests.
+- Verified on a Raspberry Pi 3B+ (an older, slower board than the CM4 target): 2M layers in 23.3 MB of RAM, and the whole test suite passes in about a second.
+- 44 offline unit and end-to-end tests.
 
 ### Sample output
 
@@ -38,7 +39,8 @@ It was built for an embedded-software design challenge with two hard constraints
 |  !LAYER_TIME_IMPLAUSIBLE    VALIDATION     2  58, 265                  |
 |  !TIMED_OUT                 DATA           2  58, 265                  |
 |  !TEMP_OUT_OF_RANGE         DATA           1  30                       |
-| Error map             ...#.#.#.........................#...            |
+| Error map             # = error, . = clean   1 col = 8 layers          |
+|   ...#.#.#.........................#...                                |
 +========================================================================+
 ```
 
@@ -53,7 +55,7 @@ It was built for an embedded-software design challenge with two hard constraints
 5. **Made the numbers exact.** I stored heights as integer micrometres instead of float millimetres, so the total never drifts no matter how many layers are summed.
 6. **Made the output survive a power cut.** Atomic temp-file-then-rename writes, an append-only JSONL manifest, and output sharded into folders of 1,000 layers.
 7. **Built the two modes.** Supervised mode prompts on errors with ignore, end, or always-ignore (needed because 2M layers could mean tens of thousands of prompts). Automatic mode runs to the end but still logs every finding.
-8. **Tested it.** I wrote 39 offline tests (now 42) with a fake image fetcher, including end-to-end prints driven through a pipe.
+8. **Tested it.** I wrote 39 offline tests (now 44) with a fake image fetcher, including end-to-end prints driven through a pipe.
 9. **Measured at 2,000,000 layers.** The real dataset has only 295 rows, so I wrote a synthetic data generator and benchmarked 2M-layer prints.
 10. **Found and fixed a hidden memory leak.** The first 2M run used 189.7 MB and grew with every layer. Using `tracemalloc`, I traced it to `pathlib` interning path strings, switched to `os.path.join`, and memory dropped to a flat 24 MB.
 11. **Fixed a real-world failure.** On my Mac every image download failed with a certificate error even though `curl` worked. I added trust-store discovery that finds the system's CA bundle and gives one clear message if none exists, rather than turning off TLS checks.
@@ -192,7 +194,7 @@ Each layer's JSON holds the parsed values, its findings, image status, and every
 
 ## Testing
 
-The suite has 42 tests, runs fully offline in under a second, and needs no test framework beyond `unittest`.
+The suite has 44 tests, runs fully offline in under a second, and needs no test framework beyond `unittest`.
 
 ```bash
 python3 -m unittest discover tests
@@ -223,12 +225,25 @@ Measured on an Apple silicon MacBook (APFS, `--no-images`):
 
 A 200x larger print costs well under 1 MB more memory, and throughput stays flat. Before the `pathlib` fix, the same 2M write peaked at 189.7 MB and took 442.4 s.
 
+#### On a Raspberry Pi 3B+
+
+The same benchmark on a Raspberry Pi 3B+ running Debian 13 and Python 3.13, an older and slower board than the CM4 the design targets. All tests pass in about 1 second, and the sample print matches the output above (59.000 mm) with a 27 MB peak.
+
+| Run on Pi 3B+ | Peak RAM | Time | Speed |
+| --- | --- | --- | --- |
+| 2M layers, dry run | 23.3 MB | 5.6 min | 5,956 layers/s |
+| 100k layers, full disk write | 23.6 MB | 2.0 min | 831 layers/s |
+
+A 10,000-layer run peaked at 23.2 MB, so memory stays flat from 10k to 2M layers on the Pi too, and the 2M height total was exact at `400000.000 mm`.
+
+A full 2M-layer disk write was not run: the SD card has only about 1.75 million free inodes, fewer than the 2 million layer files a 2M print creates (4 million with images). That is a real-hardware case for the packed output container under Possible extensions. The CPU warmed to 64.5 °C and throttled slightly during the runs, so these speeds are conservative.
+
 ## Possible extensions
 
 In priority order:
 
 1. **Resume an interrupted print.** The manifest already records every finished layer, so `--resume` only needs to read its last line and continue. A 2M-slice print is a multi-hour job.
-2. **Packed output container.** Small files waste 4 KB blocks: 100,000 layers hold 111 MB of JSON but use 399 MB of disk. An append-only blob plus an offset index would remove that and turn 4 million file creates into sequential writes, which matters on eMMC.
+2. **Packed output container.** Small files waste 4 KB blocks: 100,000 layers hold 111 MB of JSON but use 399 MB of disk. On the Pi 3B+ a 2M print would also run out of inodes before it ran out of space. An append-only blob plus an offset index would remove that and turn 4 million file creates into sequential writes, which matters on eMMC.
 3. **Real printer backpressure.** Replace keypress or as-fast-as-possible pacing with a "layer complete" signal from hardware, reusing the existing prefetch window.
 4. **Structured logging.** JSONL logs with levels, so a fleet of printers can be searched.
 5. **Local asset staging.** Fetching 2M images over a WAN takes about 27 hours. The `ImageFetcher` interface is already the seam for a local, NFS or USB provider.
