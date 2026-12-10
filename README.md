@@ -20,6 +20,8 @@ It was built for an embedded-software design challenge with two hard constraints
 
 ### Sample output
 
+`python3 -m fakeprinter -n bracket -o ./prints -m automatic` on the bundled synthetic sample (`data/sample.csv`, 295 layers with seeded defects):
+
 ```
 +========================================================================+
 | FakePrint Summary : bracket                                            |
@@ -29,15 +31,14 @@ It was built for an embedded-software design challenge with two hard constraints
 |                       (59000 um, summed as integers - exact)           |
 |   excluding flagged   58.000 mm                                        |
 | Layers printed        295 of 295 rows processed                        |
-| Images                294 stored / 1 failed / 0 skipped                |
+| Images                293 stored (289 cached) / 2 failed / 0 skipped   |
 | Layers with errors    5  (1.7%)                                        |
 |   CODE                      SRC            N  LAYERS                   |
-|  !TEMP_OUT_OF_RANGE         DATA           3  10-12                    |
-|  !IMAGE_FETCH_FAILED        RUNTIME        1  195                      |
-|   IMAGE_URL_SUSPICIOUS      VALIDATION     1  195                      |
-|  !LAYER_TIME_IMPLAUSIBLE    VALIDATION     1  70                       |
-|  !TIMED_OUT                 DATA           1  70                       |
-| Error map             .#......#...............#............            |
+|  !IMAGE_FETCH_FAILED        RUNTIME        2  42, 271                  |
+|  !LAYER_TIME_IMPLAUSIBLE    VALIDATION     2  58, 265                  |
+|  !TIMED_OUT                 DATA           2  58, 265                  |
+|  !TEMP_OUT_OF_RANGE         DATA           1  30                       |
+| Error map             ...#.#.#.........................#...            |
 +========================================================================+
 ```
 
