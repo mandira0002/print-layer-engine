@@ -60,8 +60,8 @@ the dataset itself is not redistributed here).
 |  !LAYER_TIME_IMPLAUSIBLE    VALIDATION     1  70                       |
 |  !TIMED_OUT                 DATA           1  70                       |
 +------------------------------------------------------------------------+
-| Error map             .#......#...............#............            |
-|                       # = error, . = clean   1 col = 8 layers          |
+| Error map             # = error, . = clean   1 col = 8 layers          |
+|   .#......#...............#............                                |
 +========================================================================+
 ```
 
@@ -331,8 +331,8 @@ Actual output for the supplied dataset:
 |  !LAYER_TIME_IMPLAUSIBLE    VALIDATION     1  70                       |
 |  !TIMED_OUT                 DATA           1  70                       |
 +------------------------------------------------------------------------+
-| Error map             .#......#...............#............            |
-|                       # = error, . = clean   1 col = 8 layers          |
+| Error map             # = error, . = clean   1 col = 8 layers          |
+|   .#......#...............#............                                |
 +========================================================================+
 ```
 
@@ -457,7 +457,7 @@ fakeprinter/
   synth.py       synthetic dataset generator for the scale benchmark
   printer.py     the engine that wires it together
 tests/
-  test_fakeprinter.py    42 tests, fully offline
+  test_fakeprinter.py    44 tests, fully offline
 data/
   sample.csv             295-row synthetic dataset (synth.py)
   sample_layer.png       the image every sample row points at

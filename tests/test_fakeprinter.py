@@ -380,6 +380,27 @@ class TestSummary(unittest.TestCase):
             large.add(layer, error=(layer % 1000 == 1))
         self.assertEqual(len(small.total), len(large.total))
 
+    def test_report_wraps_long_values_instead_of_cutting_them_off(self) -> None:
+        """Regression: 7-digit counts made the Images row end at '2,000,000 skipp'."""
+        stats = RunStats(print_name="big", mode="automatic")
+        stats.images_ok = stats.images_cached = 1_999_999
+        stats.images_failed = stats.images_absent = 2_000_000
+        report = render_report(stats)
+        flat = " ".join(line.strip("| ").strip() for line in report.splitlines())
+        self.assertIn("2,000,000 failed / 2,000,000 skipped", " ".join(flat.split()))
+        for line in report.splitlines():
+            self.assertEqual(len(line), 74, line)
+
+    def test_report_shows_every_column_of_the_error_map(self) -> None:
+        """Regression: the 60-column map was cut to 48, hiding errors in the last 12 columns."""
+        stats = RunStats(print_name="map", mode="automatic")
+        for layer in range(1, 61):
+            stats.layer_map.add(layer, error=(layer == 60))
+        rendered = stats.layer_map.render()
+        self.assertEqual(len(rendered), 60)
+        self.assertTrue(rendered.endswith("#"))
+        self.assertIn(rendered, render_report(stats))
+
     def test_per_code_examples_are_capped(self) -> None:
         stats = RunStats()
         for number in range(1, 501):

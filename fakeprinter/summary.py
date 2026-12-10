@@ -335,8 +335,10 @@ def render_report(stats: RunStats) -> str:
         add(_rule("-"))
         scale = stats.layer_map.width
         legend = "# = error, . = clean" + (f"   1 col = {scale} layers" if scale > 1 else "")
-        add(_kv("Error map", stats.layer_map.render()))
-        add(_kv("", legend))
+        # The map is up to MAP_BUCKETS (60) columns, wider than the 48-char value column, so it
+        # gets its own full-width row under the label rather than being cut off.
+        add(_kv("Error map", legend))
+        add(_row("  " + stats.layer_map.render()))
 
     add(_rule("="))
     return "\n".join(lines)
@@ -346,12 +348,47 @@ def _rule(char: str) -> str:
     return "+" + char * (REPORT_WIDTH - 2) + "+"
 
 
+KEY_WIDTH = 22
+VALUE_WIDTH = REPORT_WIDTH - 4 - KEY_WIDTH  # 48
+
+
 def _row(text: str) -> str:
     return "| " + text[: REPORT_WIDTH - 4].ljust(REPORT_WIDTH - 4) + " |"
 
 
 def _kv(key: str, value: str) -> str:
-    return _row(f"{key:<22}{value}" if key else f"{'':<22}{value}")
+    """One labelled row, wrapped onto continuation rows when the value is too wide.
+
+    Values grow with the print: at 2,000,000 layers the Images line alone is over 48 chars.
+    Slicing them to fit would silently drop the end of a number, so wrap at spaces instead
+    (and hard-split a single token that is itself too long).
+    """
+    chunks = _wrap(value, VALUE_WIDTH)
+    rows = [_row(f"{key:<{KEY_WIDTH}}{chunks[0]}")]
+    rows.extend(_row(f"{'':<{KEY_WIDTH}}  {chunk}") for chunk in chunks[1:])
+    return "\n".join(rows)
+
+
+def _wrap(text: str, width: int) -> list[str]:
+    """Greedy word wrap; continuation lines are 2 chars narrower because they are indented."""
+    lines: list[str] = []
+    current = ""
+    limit = width
+    for word in text.split(" "):
+        candidate = f"{current} {word}" if current else word
+        if len(candidate) <= limit or not current and len(word) <= limit:
+            current = candidate
+            continue
+        if current:
+            lines.append(current)
+            limit = width - 2
+        while len(word) > limit:
+            lines.append(word[:limit])
+            word = word[limit:]
+            limit = width - 2
+        current = word
+    lines.append(current)
+    return lines
 
 
 def _elide(text: str, width: int) -> str:
