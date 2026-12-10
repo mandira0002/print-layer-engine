@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+prints/
+out/
+bench*.csv
+.DS_Store
